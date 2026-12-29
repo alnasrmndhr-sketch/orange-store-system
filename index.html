@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orange Store — نظام نشرة الأسعار الرقمية وقارئ الباركود</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --orange-primary: #FF7900;
+      --orange-dark: #E06800;
+      --orange-soft: #FFF4EB;
+      --charcoal: #1A1A1A;
+      --bg-page: #F2F4F7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--charcoal);
+      margin: 0;
+      padding: 0;
+    }
+    .font-num {
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      display: inline-block;
+    }
+    .brand-bg {
+      background: linear-gradient(135deg, #1A1A1A 0%, #262626 70%, #3A2514 100%);
+    }
+    .orange-gradient {
+      background: linear-gradient(135deg, #FF7900 0%, #FF9433 100%);
+    }
+    @keyframes scanLaser {
+      0% { top: 8%; opacity: 0.4; }
+      50% { top: 88%; opacity: 1; }
+      100% { top: 8%; opacity: 0.4; }
+    }
+    .scan-laser {
+      animation: scanLaser 1.3s ease-in-out infinite;
+    }
+    @keyframes priceFlash {
+      0% { transform: scale(1); background-color: #FFF4EB; }
+      50% { transform: scale(1.04); background-color: #FFE0C2; }
+      100% { transform: scale(1); background-color: transparent; }
+    }
+    .price-flash {
+      animation: priceFlash 0.9s ease-out;
+    }
+    @keyframes slideInToast {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideInToast 0.25s ease-out;
+    }
+    .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="brand-bg text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="bg-white rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-sm select-none" dir="ltr">
+          <span class="font-extrabold text-xl tracking-tight" style="color:#FF7900;font-family:'Inter',sans-serif;">orange</span>
+          <svg width="20" height="22" viewBox="0 0 24 26" fill="none" aria-hidden="true">
+            <path d="M13 4C14.5 1.5 17.5 1 19 2.2C18.2 4.3 15.8 5.2 13 4Z" fill="#22C55E"/>
+            <rect x="11.4" y="3.5" width="1.8" height="3.2" rx="0.9" fill="#15803D"/>
+            <circle cx="12" cy="15" r="8.8" fill="url(#orangeGrad)"/>
+            <ellipse cx="9.2" cy="11.8" rx="2.6" ry="1.4" transform="rotate(-25 9.2 11.8)" fill="white" fill-opacity="0.38"/>
+            <defs>
+              <linearGradient id="orangeGrad" x1="5" y1="8" x2="19" y2="23" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFA033"/>
+                <stop offset="1" stop-color="#F26500"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="font-extrabold text-xl tracking-tight" style="color:#1A1A1A;font-family:'Inter',sans-serif;">store</span>
+        </div>
+        <div class="hidden sm:block">
+          <p class="text-sm font-bold leading-tight">نظام نشرة الأسعار الرقمية</p>
+          <p class="text-xs text-gray-300 leading-tight">نموذج تفاعلي تجريبي • مربوط بقسم الكاش</p>
+        </div>
+      </div>
+
+      <!-- Status & Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Branch Selector -->
+        <select id="branchSelect" class="bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs sm:text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-400 cursor-pointer">
+          <option value="مركز الجابري" class="text-gray-900">مركز الجابري</option>
+          <option value="مركز أرينا مول" class="text-gray-900">مركز أرينا مول</option>
+          <option value="مركز الجميلية" class="text-gray-900">مركز الجميلية</option>
+          <option value="مركز الفرقان" class="text-gray-900">مركز الفرقان</option>
+          <option value="مركز الشعار" class="text-gray-900">مركز الشعار</option>
+          <option value="المركز السادس" class="text-gray-900">المركز السادس</option>
+        </select>
+
+        <!-- Sync Status Pill -->
+        <button id="toggleOfflineBtn" type="button" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition cursor-pointer bg-emerald-500/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30" title="انقر لتجربة حالة انقطاع الإنترنت">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="statusText">متصل • 6 مراكز</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 flex gap-2 border-t border-white/10 pt-2">
+      <button id="tabTablet" type="button" class="tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer bg-[#F2F4F7] text-[#1A1A1A] flex items-center gap-2">
+        <span>📱</span>
+        <span>شاشة التابلت (القارئ)</span>
+      </button>
+      <button id="tabAdmin" type="button" class="tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2">
+        <span>⚙️</span>
+        <span>لوحة قسم الكاش (الأسعار)</span>
+        <span id="adminBadge" class="hidden bg-[#FF7900] text-white text-[11px] px-1.5 py-0.5 rounded-full font-num">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Offline Banner -->
+  <div id="offlineBanner" class="hidden bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-2">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
+      <div class="flex items-center gap-2">
+        <span>⚠️</span>
+        <span>لا يوجد اتصال بالإنترنت حالياً — يعمل التابلت على آخر نسخة أسعار محفوظة (آخر مزامنة: <span id="offlineSyncTime" class="font-num font-bold"></span>).</span>
+      </div>
+      <button id="reconnectBtn" type="button" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3 py-1 rounded-lg transition cursor-pointer">
+        إعادة الاتصال الآن
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 pb-28">
+
+    <!-- ================= TAB 1: TABLET / SCANNER VIEW ================= -->
+    <section id="viewTablet" class="space-y-5">
+      <!-- Top Sync Info Strip -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-sm">
+          <span class="w-8 h-8 rounded-xl bg-orange-50 text-[#FF7900] flex items-center justify-center font-bold">↺</span>
+          <div>
+            <p class="font-bold text-gray-900 leading-tight">آخر تحديث من قسم الكاش: <span id="lastSyncDisplay" class="text-[#FF7900] font-num"></span></p>
+            <p class="text-xs text-gray-500">الموقع النشط: <span id="activeBranchLabel" class="font-semibold text-gray-700">مركز الجابري</span> • بيانات تجريبية للعرض</p>
+          </div>
+        </div>
+        <button id="resetSaleBtnTop" type="button" class="text-xs font-bold text-gray-600 hover:text-[#FF7900] border border-gray-200 hover:border-orange-300 bg-gray-50 px-3 py-2 rounded-xl transition cursor-pointer">
+          🔄 مسح والبدء من جديد
+        </button>
+      </div>
+
+      <!-- Barcode Scanner Box -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200">
+        <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+          <div class="flex-1 relative">
+            <label for="barcodeInput" class="block text-xs font-bold text-gray-500 mb-1.5">امسح باركود العلبة (EAN / UPC) أو اكتبه يدوياً واضغط Enter</label>
+            <div class="relative flex items-center">
+              <span class="absolute right-3.5 text-gray-400 pointer-events-none text-lg">▮▯▮</span>
+              <input id="barcodeInput" type="text" inputmode="numeric" placeholder="مثال: 8806095001072"
+                class="w-full pr-12 pl-4 py-3.5 rounded-xl border-2 border-gray-200 focus:border-[#FF7900] focus:ring-4 focus:ring-orange-100 outline-none font-num text-base font-bold tracking-wider transition text-right" />
+            </div>
+          </div>
+          <div class="flex gap-2 md:pt-5">
+            <button id="searchBarcodeBtn" type="button" class="flex-1 md:flex-none orange-gradient hover:opacity-95 text-white font-bold px-5 py-3.5 rounded-xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+              <span>بحث بالكود</span>
+            </button>
+            <button id="openScannerBtn" type="button" class="flex-1 md:flex-none bg-[#1A1A1A] hover:bg-black text-white font-bold px-5 py-3.5 rounded-xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+              <span>📷</span>
+              <span>تشغيل القارئ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Scan Simulation Buttons -->
+        <div class="mt-4 pt-3.5 border-t border-gray-100">
+          <p class="text-xs font-bold text-gray-500 mb-2">تجربة مسح سريعة (انقر لمحاكاة قراءة باركود العلبة):</p>
+          <div id="quickScanContainer" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Error State: Unregistered Barcode -->
+      <div id="notFoundCard" class="hidden bg-red-50 border-2 border-red-200 rounded-2xl p-6 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-2xl font-bold">!</div>
+        <h3 class="text-lg font-extrabold text-red-800">هذا الباركود غير مسجل في النظام</h3>
+        <p class="text-sm text-red-700">الكود المقروء: <span id="missingBarcodeText" class="font-num font-bold bg-white px-2.5 py-0.5 rounded-lg border border-red-200"></span></p>
+        <p class="text-xs text-red-600">يرجى التواصل مع قسم الكاش لإضافة هذا الجهاز مرة واحدة، وبعدها سيظهر تلقائياً في جميع المراكز الـ 6.</p>
+        <button id="addMissingToCashBtn" type="button" class="mt-2 bg-red-600 hover:bg-red-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition cursor-pointer">
+          + إضافته الآن عبر لوحة قسم الكاش
+        </button>
+      </div>
+
+      <!-- Scanned Device Display + Add-ons -->
+      <div id="deviceResultGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Device Card -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+          <div class="bg-gradient-to-l from-orange-50 to-white px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
+            <div>
+              <span id="deviceBrand" class="text-xs font-extrabold uppercase tracking-wider text-[#FF7900]">SAMSUNG</span>
+              <h2 id="deviceName" class="text-2xl sm:text-3xl font-black text-gray-900 mt-0.5">Samsung Galaxy A07</h2>
+            </div>
+            <span id="deviceStockBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 shrink-0">متوفر</span>
+          </div>
+
+          <div class="p-5 flex-1 flex flex-col justify-between gap-5">
+            <!-- Specs Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div class="bg-[#F2F4F7] rounded-xl p-3.5">
+                <p class="text-xs text-gray-500 font-semibold">سعة التخزين والرام</p>
+                <p id="deviceStorage" class="text-base font-extrabold text-gray-900 mt-1 font-num">4GB / 128GB</p>
+              </div>
+              <div class="bg-[#F2F4F7] rounded-xl p-3.5">
+                <p class="text-xs text-gray-500 font-semibold">اللون</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <span id="deviceColorDot" class="w-4 h-4 rounded-full border border-gray-300 shrink-0"></span>
+                  <span id="deviceColorName" class="text-base font-extrabold text-gray-900">أسود</span>
+                </div>
+              </div>
+              <div class="bg-[#F2F4F7] rounded-xl p-3.5 col-span-2 sm:col-span-1">
+                <p class="text-xs text-gray-500 font-semibold">باركود الموديل (EAN)</p>
+                <p id="deviceBarcode" class="text-sm font-bold text-gray-700 mt-1.5 font-num truncate">8806095001072</p>
+              </div>
+            </div>
+
+            <!-- Other Color/Storage Variants of Same Model -->
+            <div id="variantsSection" class="hidden">
+              <p class="text-xs font-bold text-gray-500 mb-2">خيارات أخرى متوفرة من نفس الموديل:</p>
+              <div id="variantsList" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Base Price Box -->
+            <div id="basePriceBox" class="rounded-2xl border-2 border-orange-200 bg-orange-50/60 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold text-[#E06800]">السعر الأساسي المعتمد الآن</p>
+                <p class="text-[11px] text-gray-500 mt-0.5">مطابق لسعر الكاش المركزي</p>
+              </div>
+              <div class="text-left">
+                <span id="deviceBasePrice" class="text-3xl sm:text-4xl font-black text-[#1A1A1A] font-num">$115</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add-ons Card (Upselling) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3.5">
+            <div>
+              <h3 class="text-lg font-extrabold text-gray-900">خيارات الإضافة مع الجهاز</h3>
+              <p class="text-xs text-gray-500">اختر الإضافات ليُحسب الإجمالي مباشرة للزبون</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-100 text-[#E06800]" id="selectedAddonsCount">0 محدد</span>
+          </div>
+
+          <div id="addonsContainer" class="space-y-2.5 flex-1"></div>
+
+          <!-- Summary Box inside card -->
+          <div class="mt-4 pt-4 border-t border-gray-100 space-y-2 text-sm">
+            <div class="flex justify-between text-gray-600">
+              <span>سعر الجهاز الأساسي</span>
+              <span id="summaryBasePrice" class="font-num font-bold text-gray-900">$115</span>
+            </div>
+            <div class="flex justify-between text-gray-600">
+              <span>مجموع الإضافات</span>
+              <span id="summaryAddonsPrice" class="font-num font-bold text-[#FF7900]">$0</span>
+            </div>
+            <div class="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
+              <span class="font-extrabold text-gray-900 text-base">الإجمالي النهائي</span>
+              <span id="summaryTotalPrice" class="font-num text-2xl font-black text-[#1A1A1A]">$115</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyPromptCard" class="hidden bg-white rounded-2xl p-10 text-center border-2 border-dashed border-gray-300 space-y-3">
+        <div class="text-4xl">📦</div>
+        <h3 class="text-lg font-extrabold text-gray-800">جاهز لمسح الجهاز التالي</h3>
+        <p class="text-sm text-gray-500">استخدم قارئ الباركود أو اضغط على أحد الأجهزة التجريبية بالأعلى لعرض السعر والمواصفات فوراً.</p>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: CASH DEPARTMENT ADMIN VIEW ================= -->
+    <section id="viewAdmin" class="hidden space-y-5">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200">
+          <p class="text-xs font-bold text-gray-500">عدد الموديلات المسجلة</p>
+          <p id="kpiModels" class="text-2xl font-black text-gray-900 mt-1 font-num">9</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200">
+          <p class="text-xs font-bold text-gray-500">المراكز المتزامنة</p>
+          <p class="text-2xl font-black text-emerald-600 mt-1 font-num">6 / 6</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200">
+          <p class="text-xs font-bold text-gray-500">تعديلات الأسعار اليوم</p>
+          <p id="kpiChanges" class="text-2xl font-black text-[#FF7900] mt-1 font-num">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200">
+          <p class="text-xs font-bold text-gray-500">وقت آخر مزامنة</p>
+          <p id="kpiSyncTime" class="text-lg font-extrabold text-gray-900 mt-1.5 font-num">--:--</p>
+        </div>
+      </div>
+
+      <!-- Devices Management Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-gray-900">إدارة الأسعار المركزية (قسم الكاش)</h2>
+            <p class="text-xs text-gray-500">أي تعديل تحفظه هنا يتحدث فوراً على التابلت في المراكز الـ 6</p>
+          </div>
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+            <input id="adminSearch" type="text" placeholder="ابحث بالاسم أو الباركود..."
+              class="flex-1 sm:w-56 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none" />
+            <button id="openAddDeviceModalBtn" type="button" class="orange-gradient text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm hover:opacity-95 transition cursor-pointer shrink-0">
+              + إضافة جهاز
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-[#F2F4F7] text-gray-600 text-xs font-extrabold">
+              <tr>
+                <th class="px-4 py-3 whitespace-nowrap">الباركود (EAN)</th>
+                <th class="px-4 py-3 whitespace-nowrap">الجهاز</th>
+                <th class="px-4 py-3 whitespace-nowrap">الذاكرة</th>
+                <th class="px-4 py-3 whitespace-nowrap">اللون</th>
+                <th class="px-4 py-3 whitespace-nowrap">الحالة</th>
+                <th class="px-4 py-3 whitespace-nowrap">السعر ($)</th>
+                <th class="px-4 py-3 whitespace-nowrap text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="adminDevicesBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bottom Grid: Add-ons Management & Audit Log -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Add-ons Editor -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 space-y-3">
+          <div>
+            <h3 class="text-base font-extrabold text-gray-900">تعديل أسعار الإضافات (مسابقة / إنترنت)</h3>
+            <p class="text-xs text-gray-500">تتزامن مباشرة مع خيارات التابلت في المراكز</p>
+          </div>
+          <div id="adminAddonsList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Audit Log -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 flex flex-col">
+          <div class="mb-3">
+            <h3 class="text-base font-extrabold text-gray-900">سجل التعديلات اليومية (Audit Log)</h3>
+            <p class="text-xs text-gray-500">يُحفظ وقت كل تعديل لمنع أي أخطاء أو تلاعب</p>
+          </div>
+          <div id="auditLogList" class="space-y-2 max-h-64 overflow-y-auto custom-scroll flex-1">
+            <p class="text-xs text-gray-400 text-center py-6">لا توجد تعديلات بعد — جرّب تعديل سعر Samsung A07 بالأعلى.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Action Bar (Tablet View Only) -->
+  <div id="stickyBottomBar" class="fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 shadow-lg z-20 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-baseline gap-2.5">
+        <span class="text-xs sm:text-sm font-bold text-gray-500">الإجمالي للزبون:</span>
+        <span id="bottomTotal" class="font-num text-2xl sm:text-3xl font-black text-[#FF7900]">$115</span>
+        <span id="bottomItemsNote" class="text-xs text-gray-500 hidden sm:inline"></span>
+      </div>
+      <div class="flex gap-2">
+        <button id="resetSaleBtnBottom" type="button" class="px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 text-sm font-bold hover:bg-gray-50 transition cursor-pointer">
+          مسح
+        </button>
+        <button id="confirmOrderBtn" type="button" class="orange-gradient hover:opacity-95 text-white text-sm font-extrabold px-6 py-2.5 rounded-xl shadow-md transition cursor-pointer">
+          تأكيد وإرسال للكاش ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CAMERA SCANNER SIMULATION ================= -->
+  <div id="scannerModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-gray-900">محاكاة قارئ الباركود</h3>
+        <button id="closeScannerBtn" type="button" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="relative bg-gray-900 rounded-2xl h-48 overflow-hidden flex flex-col items-center justify-center text-white">
+          <div class="w-3/4 h-24 border-2 border-[#FF7900] rounded-xl relative flex items-center justify-center">
+            <div class="scan-laser absolute inset-x-2 h-0.5 bg-[#FF7900] shadow-[0_0_12px_#FF7900]"></div>
+            <div class="font-mono text-2xl tracking-[0.25em] opacity-40 select-none">||| || |||</div>
+          </div>
+          <p class="text-xs text-gray-300 mt-3">اختر علبة لمحاكاة مسحها بالقارئ:</p>
+        </div>
+        <div id="modalScanOptions" class="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto custom-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: RECEIPT / CONFIRM ORDER ================= -->
+  <div id="receiptModal" class="hidden fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="orange-gradient text-white p-5 text-center">
+        <div class="w-12 h-12 mx-auto rounded-full bg-white/20 flex items-center justify-center text-2xl mb-2">✓</div>
+        <h3 class="text-xl font-black">تم تجهيز السعر للكاشير</h3>
+        <p class="text-xs text-orange-100 mt-1">رقم الطلب المؤقت: <span id="receiptOrderNo" class="font-num font-bold text-white"></span></p>
+      </div>
+      <div class="p-5 space-y-3 text-sm">
+        <div class="flex justify-between text-gray-500 text-xs pb-2 border-b border-gray-100">
+          <span id="receiptBranch">مركز الجابري</span>
+          <span id="receiptTime" class="font-num"></span>
+        </div>
+        <div id="receiptItems" class="space-y-2"></div>
+        <div class="flex justify-between items-center pt-3 border-t-2 border-dashed border-gray-200">
+          <span class="font-black text-gray-900 text-base">المبلغ المطلوب</span>
+          <span id="receiptTotal" class="font-num text-2xl font-black text-[#FF7900]"></span>
+        </div>
+        <div class="bg-[#F2F4F7] rounded-xl p-3 text-center mt-2">
+          <p class="font-mono text-lg tracking-[0.2em] text-gray-800 select-none">▮▯▮▮▯▮▯▮▮▯</p>
+          <p class="text-[11px] text-gray-500 mt-1">يعرضه الزبون أو الموظفة على الكاش لإتمام الفاتورة بنفس السعر</p>
+        </div>
+        <button id="closeReceiptBtn" type="button" class="w-full mt-2 bg-[#1A1A1A] hover:bg-black text-white font-bold py-3 rounded-xl transition cursor-pointer">
+          إغلاق وبدء عملية جديدة
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADD NEW DEVICE ================= -->
+  <div id="addDeviceModal" class="hidden fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-gray-900">إضافة جهاز وباركود جديد</h3>
+        <button id="closeAddDeviceModalBtn" type="button" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="addDeviceForm" class="p-5 space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">باركود الموديل (EAN / UPC)</label>
+          <input id="newBarcode" type="text" required placeholder="مثال: 8806095009999" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none font-num text-right" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">الشركة</label>
+            <input id="newBrand" type="text" required placeholder="Samsung" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">اسم الجهاز</label>
+            <input id="newName" type="text" required placeholder="Galaxy A26" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">الذاكرة والرام</label>
+            <input id="newStorage" type="text" required placeholder="6GB / 128GB" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none font-num text-right" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">اللون</label>
+            <input id="newColor" type="text" required placeholder="أسود" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">السعر المعتمد ($)</label>
+          <input id="newPrice" type="number" min="1" step="1" required placeholder="165" class="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:border-[#FF7900] outline-none font-num text-right" />
+        </div>
+        <button type="submit" class="w-full orange-gradient text-white font-extrabold py-3 rounded-xl shadow-sm hover:opacity-95 transition cursor-pointer mt-2">
+          حفظ ومزامنة مع المراكز الـ 6
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed top-20 left-4 right-4 sm:right-auto sm:left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // ============== INITIAL DEMO DATA ==============
+    const initialDevices = [
+      { id: 'd1', barcode: '8806095001071', brand: 'SAMSUNG', name: 'Samsung Galaxy A07', storage: '4GB / 64GB', color: 'أسود', hex: '#1F2937', price: 99, inStock: true },
+      { id: 'd2', barcode: '8806095001072', brand: 'SAMSUNG', name: 'Samsung Galaxy A07', storage: '4GB / 128GB', color: 'أسود', hex: '#1F2937', price: 115, inStock: true },
+      { id: 'd3', barcode: '8806095001073', brand: 'SAMSUNG', name: 'Samsung Galaxy A07', storage: '4GB / 128GB', color: 'أزرق سماوي', hex: '#3B82F6', price: 115, inStock: true },
+      { id: 'd4', barcode: '8806095001074', brand: 'SAMSUNG', name: 'Samsung Galaxy A07', storage: '6GB / 128GB', color: 'أخضر نعناعي', hex: '#10B981', price: 129, inStock: true },
+      { id: 'd5', barcode: '8806095002161', brand: 'SAMSUNG', name: 'Samsung Galaxy A16', storage: '6GB / 128GB', color: 'رمادي', hex: '#6B7280', price: 149, inStock: true },
+      { id: 'd6', barcode: '8806095003561', brand: 'SAMSUNG', name: 'Samsung Galaxy A36 5G', storage: '8GB / 256GB', color: 'بنفسجي', hex: '#8B5CF6', price: 295, inStock: true },
+      { id: 'd7', barcode: '6941812701141', brand: 'XIAOMI', name: 'Redmi 14C', storage: '8GB / 256GB', color: 'أزرق نجمي', hex: '#2563EB', price: 125, inStock: true },
+      { id: 'd8', barcode: '6941812702141', brand: 'XIAOMI', name: 'Redmi Note 14', storage: '8GB / 256GB', color: 'أسود', hex: '#111827', price: 199, inStock: false },
+      { id: 'd9', barcode: '0195949031161', brand: 'APPLE', name: 'iPhone 16', storage: '128GB', color: 'أسود', hex: '#18181B', price: 799, inStock: true }
+    ];
+
+    const initialAddons = [
+      { id: 'a1', icon: '🎁', title: 'الاشتراك بالمسابقة الكبرى', desc: 'قسيمة سحب فوري مع الفاتورة', price: 5, active: true },
+      { id: 'a2', icon: '📶', title: 'باقة إنترنت 50GB', desc: 'تفعيل مباشر عند الشراء', price: 8, active: true },
+      { id: 'a3', icon: '🛡️', title: 'طقم حماية (شاشة + غطاء)', desc: 'تركيب فوري داخل المركز', price: 7, active: true },
+      { id: 'a4', icon: '🔌', title: 'شاحن سريع أصلي 25W', desc: 'مع كفالة استبدال', price: 12, active: true }
+    ];
+
+    function formatTimeNow() {
+      const now = new Date();
+      return now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    }
+
+    const state = {
+      devices: initialDevices.map(d => ({ ...d })),
+      addons: initialAddons.map(a => ({ ...a })),
+      selectedBarcode: '8806095001072',
+      notFoundBarcode: null,
+      selectedAddonIds: new Set(),
+      activeTab: 'tablet',
+      isOffline: false,
+      lastSync: formatTimeNow(),
+      branch: 'مركز الجابري',
+      auditLog: [],
+      flashPrice: false,
+      searchQuery: ''
+    };
+
+    // ============== TOAST HELPER ==============
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = type === 'success'
+        ? 'bg-[#1A1A1A] text-white border-r-4 border-[#FF7900]'
+        : type === 'warning'
+        ? 'bg-amber-600 text-white'
+        : 'bg-red-600 text-white';
+      el.className = `toast-anim pointer-events-auto shadow-lg rounded-xl px-4 py-3 text-sm font-bold flex items-center gap-2 ${styles}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // ============== CORE ACTIONS ==============
+    function selectByBarcode(code) {
+      const clean = String(code || '').trim();
+      if (!clean) return;
+      document.getElementById('barcodeInput').value = clean;
+      const found = state.devices.find(d => d.barcode === clean);
+      if (found) {
+        state.selectedBarcode = found.barcode;
+        state.notFoundBarcode = null;
+        state.flashPrice = true;
+        showToast(`تم قراءة: ${found.name} (${found.color})`);
+      } else {
+        state.selectedBarcode = null;
+        state.notFoundBarcode = clean;
+        showToast('باركود غير مسجل في النظام', 'error');
+      }
+      renderTablet();
+      state.flashPrice = false;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isTablet = tab === 'tablet';
+      document.getElementById('viewTablet').classList.toggle('hidden', !isTablet);
+      document.getElementById('viewAdmin').classList.toggle('hidden', isTablet);
+      document.getElementById('stickyBottomBar').classList.toggle('hidden', !isTablet);
+
+      const tBtn = document.getElementById('tabTablet');
+      const aBtn = document.getElementById('tabAdmin');
+      if (isTablet) {
+        tBtn.className = 'tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer bg-[#F2F4F7] text-[#1A1A1A] flex items-center gap-2';
+        aBtn.className = 'tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2';
+        renderTablet();
+      } else {
+        aBtn.className = 'tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer bg-[#F2F4F7] text-[#1A1A1A] flex items-center gap-2';
+        tBtn.className = 'tab-btn px-4 py-2 text-sm font-bold rounded-t-xl transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/10 flex items-center gap-2';
+        renderAdmin();
+      }
+    }
+
+    function toggleOffline() {
+      state.isOffline = !state.isOffline;
+      const btn = document.getElementById('toggleOfflineBtn');
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      const banner = document.getElementById('offlineBanner');
+
+      if (state.isOffline) {
+        btn.className = 'flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition cursor-pointer bg-amber-500/20 border-amber-400/50 text-amber-200 hover:bg-amber-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = 'غير متصل (وضع الحفظ)';
+        document.getElementById('offlineSyncTime').textContent = state.lastSync;
+        banner.classList.remove('hidden');
+        showToast('تم تفعيل محاكاة انقطاع النت — الأسعار محفوظة', 'warning');
+      } else {
+        state.lastSync = formatTimeNow();
+        btn.className = 'flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition cursor-pointer bg-emerald-500/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        txt.textContent = 'متصل • 6 مراكز';
+        banner.classList.add('hidden');
+        showToast('تمت إعادة الاتصال ومزامنة الأسعار مع المراكز الـ 6');
+        renderTablet();
+        renderAdmin();
+      }
+    }
+
+    function resetSale() {
+      state.selectedAddonIds.clear();
+      state.notFoundBarcode = null;
+      if (!state.selectedBarcode) {
+        document.getElementById('barcodeInput').value = '';
+      }
+      renderTablet();
+    }
+
+    // ============== RENDER TABLET VIEW ==============
+    function renderTablet() {
+      document.getElementById('lastSyncDisplay').textContent = state.lastSync;
+      document.getElementById('activeBranchLabel').textContent = state.branch;
+
+      // Quick scan chips
+      const quickSamples = [
+        { code: '8806095001072', label: 'A07 أسود 128G' },
+        { code: '8806095001073', label: 'A07 أزرق 128G' },
+        { code: '8806095001074', label: 'A07 أخضر 128G' },
+        { code: '6941812702141', label: 'Redmi Note 14' },
+        { code: '0195949031161', label: 'iPhone 16' },
+        { code: '9999000011111', label: 'باركود غير مسجل' }
+      ];
+      const qContainer = document.getElementById('quickScanContainer');
+      qContainer.innerHTML = quickSamples.map(s => {
+        const isUnreg = s.code === '9999000011111';
+        const isActive = state.selectedBarcode === s.code || state.notFoundBarcode === s.code;
+        return `<button type="button" data-quick-scan="${s.code}"
+          class="text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+            isActive
+              ? (isUnreg ? 'bg-red-600 text-white border-red-600' : 'bg-[#FF7900] text-white border-[#FF7900]')
+              : (isUnreg ? 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-orange-300 hover:text-[#FF7900]')
+          }">${escapeHtml(s.label)}</button>`;
+      }).join('');
+      qContainer.querySelectorAll('[data-quick-scan]').forEach(btn => {
+        btn.addEventListener('click', () => selectByBarcode(btn.dataset.quickScan));
+      });
+
+      const notFoundCard = document.getElementById('notFoundCard');
+      const resultGrid = document.getElementById('deviceResultGrid');
+      const emptyCard = document.getElementById('emptyPromptCard');
+      const bottomBar = document.getElementById('stickyBottomBar');
+
+      if (state.notFoundBarcode) {
+        notFoundCard.classList.remove('hidden');
+        resultGrid.classList.add('hidden');
+        emptyCard.classList.add('hidden');
+        document.getElementById('missingBarcodeText').textContent = state.notFoundBarcode;
+        document.getElementById('bottomTotal').textContent = '$0';
+        document.getElementById('confirmOrderBtn').disabled = true;
+        document.getElementById('confirmOrderBtn').classList.add('opacity-50', 'cursor-not-allowed');
+        return;
+      }
+
+      const device = state.devices.find(d => d.barcode === state.selectedBarcode);
+      if (!device) {
+        notFoundCard.classList.add('hidden');
+        resultGrid.classList.add('hidden');
+        emptyCard.classList.remove('hidden');
+        document.getElementById('bottomTotal').textContent = '$0';
+        return;
+      }
+
+      notFoundCard.classList.add('hidden');
+      emptyCard.classList.add('hidden');
+      resultGrid.classList.remove('hidden');
+      document.getElementById('confirmOrderBtn').disabled = false;
+      document.getElementById('confirmOrderBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+      if (state.activeTab === 'tablet') bottomBar.classList.remove('hidden');
+
+      document.getElementById('deviceBrand').textContent = device.brand;
+      document.getElementById('deviceName').textContent = device.name;
+      document.getElementById('deviceStorage').textContent = device.storage;
+      document.getElementById('deviceColorName').textContent = device.color;
+      document.getElementById('deviceColorDot').style.backgroundColor = device.hex || '#374151';
+      document.getElementById('deviceBarcode').textContent = device.barcode;
+      document.getElementById('deviceBasePrice').textContent = `$${device.price}`;
+
+      const badge = document.getElementById('deviceStockBadge');
+      if (device.inStock) {
+        badge.textContent = 'متوفر للبيع';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 shrink-0';
+      } else {
+        badge.textContent = 'نفدت الكمية';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700 shrink-0';
+      }
+
+      if (state.flashPrice) {
+        const box = document.getElementById('basePriceBox');
+        box.classList.remove('price-flash');
+        void box.offsetWidth;
+        box.classList.add('price-flash');
+      }
+
+      // Variants of same device name
+      const variants = state.devices.filter(d => d.name === device.name && d.barcode !== device.barcode);
+      const varSection = document.getElementById('variantsSection');
+      const varList = document.getElementById('variantsList');
+      if (variants.length > 0) {
+        varSection.classList.remove('hidden');
+        varList.innerHTML = variants.map(v => `
+          <button type="button" data-variant="${v.barcode}"
+            class="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:border-[#FF7900] transition cursor-pointer">
+            <span class="w-3 h-3 rounded-full border border-gray-300" style="background:${v.hex}"></span>
+            <span>${escapeHtml(v.color)} • ${escapeHtml(v.storage)}</span>
+            <span class="font-num text-[#FF7900]">$${v.price}</span>
+          </button>
+        `).join('');
+        varList.querySelectorAll('[data-variant]').forEach(btn => {
+          btn.addEventListener('click', () => selectByBarcode(btn.dataset.variant));
+        });
+      } else {
+        varSection.classList.add('hidden');
+      }
+
+      // Add-ons
+      const addonsContainer = document.getElementById('addonsContainer');
+      const activeAddons = state.addons.filter(a => a.active);
+      addonsContainer.innerHTML = activeAddons.map(a => {
+        const checked = state.selectedAddonIds.has(a.id);
+        return `
+          <button type="button" data-addon-id="${a.id}"
+            class="w-full text-right p-3 rounded-xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
+              checked ? 'border-[#FF7900] bg-orange-50' : 'border-gray-200 bg-white hover:border-gray-300'
+            }">
+            <div class="flex items-center gap-3">
+              <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                checked ? 'bg-[#FF7900] border-[#FF7900] text-white' : 'border-gray-300 bg-white'
+              }">${checked ? '✓' : ''}</div>
+              <div>
+                <p class="text-sm font-extrabold text-gray-900 leading-tight">${a.icon} ${escapeHtml(a.title)}</p>
+                <p class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(a.desc)}</p>
+              </div>
+            </div>
+            <span class="font-num font-black text-sm shrink-0 ${checked ? 'text-[#E06800]' : 'text-gray-700'}">+$${a.price}</span>
+          </button>
+        `;
+      }).join('');
+      addonsContainer.querySelectorAll('[data-addon-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.addonId;
+          if (state.selectedAddonIds.has(id)) state.selectedAddonIds.delete(id);
+          else state.selectedAddonIds.add(id);
+          renderTablet();
+        });
+      });
+
+      // Calculate Totals
+      let addonsTotal = 0;
+      let count = 0;
+      activeAddons.forEach(a => {
+        if (state.selectedAddonIds.has(a.id)) {
+          addonsTotal += Number(a.price);
+          count++;
+        }
+      });
+      const grandTotal = Number(device.price) + addonsTotal;
+
+      document.getElementById('selectedAddonsCount').textContent = `${count} محدد`;
+      document.getElementById('summaryBasePrice').textContent = `$${device.price}`;
+      document.getElementById('summaryAddonsPrice').textContent = `$${addonsTotal}`;
+      document.getElementById('summaryTotalPrice').textContent = `$${grandTotal}`;
+      document.getElementById('bottomTotal').textContent = `$${grandTotal}`;
+      document.getElementById('bottomItemsNote').textContent = count > 0
+        ? `(${device.name} + ${count} إضافات)`
+        : `(${device.name} فقط)`;
+    }
+
+    // ============== RENDER ADMIN (CASH DEPT) VIEW ==============
+    function renderAdmin() {
+      document.getElementById('kpiModels').textContent = state.devices.length;
+      document.getElementById('kpiChanges').textContent = state.auditLog.length;
+      document.getElementById('kpiSyncTime').textContent = state.lastSync;
+
+      const badge = document.getElementById('adminBadge');
+      if (state.auditLog.length > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = state.auditLog.length;
+      }
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = state.devices.filter(d =>
+        !q ||
+        d.name.toLowerCase().includes(q) ||
+        d.barcode.toLowerCase().includes(q) ||
+        d.color.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('adminDevicesBody');
+      tbody.innerHTML = filtered.map(d => `
+        <tr class="hover:bg-orange-50/30 transition">
+          <td class="px-4 py-3 font-num text-xs text-gray-500">${escapeHtml(d.barcode)}</td>
+          <td class="px-4 py-3 font-bold text-gray-900 whitespace-nowrap">${escapeHtml(d.name)}</td>
+          <td class="px-4 py-3 font-num text-xs text-gray-700 whitespace-nowrap">${escapeHtml(d.storage)}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
+              <span class="w-3 h-3 rounded-full border border-gray-300" style="background:${d.hex}"></span>
+              ${escapeHtml(d.color)}
+            </span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <button type="button" data-toggle-stock="${d.id}"
+              class="text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer transition ${
+                d.inStock ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-red-100 text-red-700 hover:bg-red-200'
+              }">${d.inStock ? 'متوفر' : 'نفد'}</button>
+          </td>
+          <td class="px-4 py-3">
+            <input type="number" min="1" step="1" value="${d.price}" data-price-input="${d.id}"
+              class="w-24 px-2.5 py-1.5 rounded-lg border border-gray-300 focus:border-[#FF7900] outline-none font-num font-bold text-center text-sm" />
+          </td>
+          <td class="px-4 py-3 text-center whitespace-nowrap">
+            <button type="button" data-save-price="${d.id}"
+              class="bg-[#1A1A1A] hover:bg-[#FF7900] text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer">
+              حفظ وتحديث
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-toggle-stock]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dev = state.devices.find(x => x.id === btn.dataset.toggleStock);
+          if (!dev) return;
+          dev.inStock = !dev.inStock;
+          state.lastSync = formatTimeNow();
+          state.auditLog.unshift({
+            time: state.lastSync,
+            text: `تحديث توفر ${dev.name} (${dev.color}) ← ${dev.inStock ? 'متوفر' : 'نفدت الكمية'}`
+          });
+          showToast(`تم تحديث حالة ${dev.name} على المراكز الـ 6`);
+          renderAdmin();
+        });
+      });
+
+      tbody.querySelectorAll('[data-save-price]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.savePrice;
+          const dev = state.devices.find(x => x.id === id);
+          const input = tbody.querySelector(`[data-price-input="${id}"]`);
+          const newVal = Number(input.value);
+          if (!dev || isNaN(newVal) || newVal <= 0) {
+            showToast('يرجى إدخال سعر صحيح', 'error');
+            return;
+          }
+          const oldVal = dev.price;
+          if (oldVal === newVal) {
+            showToast('السعر لم يتغير', 'warning');
+            return;
+          }
+          dev.price = newVal;
+          state.lastSync = formatTimeNow();
+          state.auditLog.unshift({
+            time: state.lastSync,
+            text: `${dev.name} (${dev.color} • ${dev.storage}): $${oldVal} ← $${newVal}`
+          });
+          showToast(state.isOffline
+            ? 'حُفظ التعديل محلياً (سيتم الإرسال عند عودة النت)'
+            : `تم تحديث سعر ${dev.name} إلى $${newVal} ومزامنته مع الـ 6 مراكز ✓`
+          );
+          renderAdmin();
+        });
+      });
+
+      // Add-ons Editor
+      const addonsList = document.getElementById('adminAddonsList');
+      addonsList.innerHTML = state.addons.map(a => `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F2F4F7]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-lg">${a.icon}</span>
+            <span class="text-sm font-bold text-gray-800 truncate">${escapeHtml(a.title)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="number" min="0" step="1" value="${a.price}" data-addon-price="${a.id}"
+              class="w-16 px-2 py-1 rounded-lg border border-gray-300 bg-white font-num font-bold text-center text-xs" />
+            <button type="button" data-save-addon="${a.id}"
+              class="bg-[#FF7900] hover:bg-[#E06800] text-white text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer transition">تحديث</button>
+          </div>
+        </div>
+      `).join('');
+
+      addonsList.querySelectorAll('[data-save-addon]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.saveAddon;
+          const addon = state.addons.find(a => a.id === id);
+          const val = Number(addonsList.querySelector(`[data-addon-price="${id}"]`).value);
+          if (!addon || isNaN(val) || val < 0) return;
+          const oldVal = addon.price;
+          addon.price = val;
+          state.lastSync = formatTimeNow();
+          state.auditLog.unshift({
+            time: state.lastSync,
+            text: `تعديل إضافة "${addon.title}": $${oldVal} ← $${val}`
+          });
+          showToast(`تم تحديث سعر الإضافة إلى $${val}`);
+          renderAdmin();
+        });
+      });
+
+      // Audit Log
+      const logBox = document.getElementById('auditLogList');
+      if (state.auditLog.length > 0) {
+        logBox.innerHTML = state.auditLog.map(l => `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-xl border border-gray-100 bg-gray-50 text-xs">
+            <span class="font-bold text-gray-800">${escapeHtml(l.text)}</span>
+            <span class="font-num text-gray-400 shrink-0">${escapeHtml(l.time)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ============== MODALS & EVENT LISTENERS ==============
+    document.getElementById('tabTablet').addEventListener('click', () => switchTab('tablet'));
+    document.getElementById('tabAdmin').addEventListener('click', () => switchTab('admin'));
+    document.getElementById('toggleOfflineBtn').addEventListener('click', toggleOffline);
+    document.getElementById('reconnectBtn').addEventListener('click', toggleOffline);
+
+    document.getElementById('branchSelect').addEventListener('change', (e) => {
+      state.branch = e.target.value;
+      document.getElementById('activeBranchLabel').textContent = state.branch;
+      showToast(`تم التبديل إلى ${state.branch}`);
+    });
+
+    document.getElementById('searchBarcodeBtn').addEventListener('click', () => {
+      selectByBarcode(document.getElementById('barcodeInput').value);
+    });
+    document.getElementById('barcodeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        selectByBarcode(e.target.value);
+      }
+    });
+
+    document.getElementById('resetSaleBtnTop').addEventListener('click', resetSale);
+    document.getElementById('resetSaleBtnBottom').addEventListener('click', resetSale);
+
+    // Scanner Modal
+    document.getElementById('openScannerBtn').addEventListener('click', () => {
+      const container = document.getElementById('modalScanOptions');
+      container.innerHTML = state.devices.map(d => `
+        <button type="button" data-modal-scan="${d.barcode}"
+          class="w-full text-right p-2.5 rounded-xl border border-gray-200 hover:border-[#FF7900] hover:bg-orange-50 flex items-center justify-between gap-2 transition cursor-pointer">
+          <div>
+            <p class="text-sm font-bold text-gray-900">${escapeHtml(d.name)}</p>
+            <p class="text-[11px] text-gray-500">${escapeHtml(d.color)} • <span class="font-num">${escapeHtml(d.storage)}</span></p>
+          </div>
+          <span class="font-num font-black text-[#FF7900] text-sm">$${d.price}</span>
+        </button>
+      `).join('');
+      container.querySelectorAll('[data-modal-scan]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('scannerModal').classList.add('hidden');
+          selectByBarcode(btn.dataset.modalScan);
+        });
+      });
+      document.getElementById('scannerModal').classList.remove('hidden');
+    });
+    document.getElementById('closeScannerBtn').addEventListener('click', () => {
+      document.getElementById('scannerModal').classList.add('hidden');
+    });
+
+    // Receipt Modal
+    document.getElementById('confirmOrderBtn').addEventListener('click', () => {
+      const device = state.devices.find(d => d.barcode === state.selectedBarcode);
+      if (!device) return;
+      const orderNo = 'OS-' + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('receiptOrderNo').textContent = orderNo;
+      document.getElementById('receiptBranch').textContent = state.branch;
+      document.getElementById('receiptTime').textContent = formatTimeNow();
+
+      let total = Number(device.price);
+      let rowsHtml = `
+        <div class="flex justify-between items-center py-1.5">
+          <div>
+            <p class="font-extrabold text-gray-900">${escapeHtml(device.name)}</p>
+            <p class="text-[11px] text-gray-500">${escapeHtml(device.color)} • ${escapeHtml(device.storage)}</p>
+          </div>
+          <span class="font-num font-bold">$${device.price}</span>
+        </div>
+      `;
+      state.addons.filter(a => a.active && state.selectedAddonIds.has(a.id)).forEach(a => {
+        total += Number(a.price);
+        rowsHtml += `
+          <div class="flex justify-between items-center py-1 text-gray-700">
+            <span>${a.icon} ${escapeHtml(a.title)}</span>
+            <span class="font-num font-bold">+$${a.price}</span>
+          </div>
+        `;
+      });
+
+      document.getElementById('receiptItems').innerHTML = rowsHtml;
+      document.getElementById('receiptTotal').textContent = `$${total}`;
+      document.getElementById('receiptModal').classList.remove('hidden');
+    });
+    document.getElementById('closeReceiptBtn').addEventListener('click', () => {
+      document.getElementById('receiptModal').classList.add('hidden');
+      resetSale();
+      showToast('تم إغلاق الطلب — جاهز لجهاز جديد');
+    });
+
+    // Add Device Modal
+    function openAddDeviceModal(prefillBarcode = '') {
+      document.getElementById('newBarcode').value = prefillBarcode;
+      document.getElementById('addDeviceModal').classList.remove('hidden');
+    }
+    document.getElementById('openAddDeviceModalBtn').addEventListener('click', () => openAddDeviceModal(''));
+    document.getElementById('addMissingToCashBtn').addEventListener('click', () => {
+      const code = state.notFoundBarcode || '';
+      switchTab('admin');
+      openAddDeviceModal(code);
+    });
+    document.getElementById('closeAddDeviceModalBtn').addEventListener('click', () => {
+      document.getElementById('addDeviceModal').classList.add('hidden');
+    });
+
+    document.getElementById('addDeviceForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const barcode = document.getElementById('newBarcode').value.trim();
+      const brand = document.getElementById('newBrand').value.trim().toUpperCase();
+      const name = document.getElementById('newName').value.trim();
+      const storage = document.getElementById('newStorage').value.trim();
+      const color = document.getElementById('newColor').value.trim();
+      const price = Number(document.getElementById('newPrice').value);
+
+      if (state.devices.some(d => d.barcode === barcode)) {
+        showToast('هذا الباركود مسجل مسبقاً', 'error');
+        return;
+      }
+
+      state.devices.unshift({
+        id: 'd_' + Date.now(),
+        barcode,
+        brand,
+        name,
+        storage,
+        color,
+        hex: '#FF7900',
+        price,
+        inStock: true
+      });
+      state.lastSync = formatTimeNow();
+      state.auditLog.unshift({
+        time: state.lastSync,
+        text: `إضافة جهاز جديد: ${name} (${color} • ${storage}) بسعر $${price}`
+      });
+      document.getElementById('addDeviceForm').reset();
+      document.getElementById('addDeviceModal').classList.add('hidden');
+      showToast(`تمت إضافة ${name} ومزامنته مع المراكز الـ 6`);
+      renderAdmin();
+    });
+
+    document.getElementById('adminSearch').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderAdmin();
+    });
+
+    // Initial render
+    document.getElementById('barcodeInput').value = state.selectedBarcode;
+    renderTablet();
+  </script>
+</body>
+</html>
